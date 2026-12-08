@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# AVISO / NOTICE: codigo propio de Hekatan que SI USA OpenSees como motor de calculo (via hk_ops.py -> OpenSees.dll oficial).
+# OpenSees NO esta incluido en este repositorio: cada usuario lo obtiene/compila de la fuente oficial (opensees.berkeley.edu,
+# github.com/OpenSees/OpenSees) y acepta su licencia. OpenSees (c) The Regents of the University of California.
 """Hekatan OpenSees — CLI que RENDERIZA un script de OpenSees (Tcl) a un reporte HTML.
 
 Corre el script con el motor Hekatan OpenSees (la DLL de Petracca y Camata en un interprete Tcl
