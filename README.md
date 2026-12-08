@@ -36,3 +36,6 @@ Plotly.js (MIT), vtk.js (BSD-3-Clause); AvalonEdit (MIT) y WebView2 vía NuGet.
 ## Licencia
 
 MIT, © 2026 Hekatan Engineers (Giorgio Burbanelli). Ver `LICENSE`.
+
+## OpenSees
+Hekatan OpenSees **sí usa OpenSees como motor de cálculo** (OpenSees.dll compilada del código oficial y OpenSees.exe oficial), pero **no lo incluye**: cada usuario lo obtiene de la fuente oficial. Ver [NOTICE_OPENSEES.md](NOTICE_OPENSEES.md). OpenSees © The Regents of the University of California.
