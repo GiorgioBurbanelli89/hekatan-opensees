@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-# AVISO / NOTICE: codigo propio de Hekatan que SI USA OpenSees como motor de calculo (via hk_ops.py -> OpenSees.dll oficial).
-# OpenSees NO esta incluido en este repositorio: cada usuario lo obtiene/compila de la fuente oficial (opensees.berkeley.edu,
-# github.com/OpenSees/OpenSees) y acepta su licencia. OpenSees (c) The Regents of the University of California.
+# AVISO / NOTICE: codigo propio de Hekatan que USA OpenSees como motor de calculo (via hk_ops.py).
+# OpenSees NO esta incluido: cada usuario lo obtiene de la fuente oficial (github.com/OpenSees/OpenSees,
+# opensees.berkeley.edu) y acepta su licencia. OpenSees (c) The Regents of the University of California.
 """Hekatan OpenSees — CLI que RENDERIZA un script de OpenSees (Tcl) a un reporte HTML.
 
-Corre el script con el motor Hekatan OpenSees (la DLL de Petracca y Camata en un interprete Tcl
-embebido: Tcl real -> comandos OpenSees), captura la salida (puts) y arma un reporte
-estilo Calcpad: el script a la izquierda + los resultados a la derecha.
+OpenSees NO viene incluido: corre el script con el OpenSees del usuario que detecta hk_ops.py (una OpenSees.dll en un
+Tcl embebido, openseespy con un Tcl puente, o el OpenSees.exe oficial como proceso), captura la salida (puts) y arma
+un reporte estilo Calcpad: el script a la izquierda + los resultados a la derecha.
 
 Uso:  python oscalc.py modelo.tcl [salida.html]
 """
@@ -21,160 +21,123 @@ import base64
 import contextlib
 
 
-# ---------------------------------------------------------------------------
-# Traduccion de materiales "plugin" de STKO (los UNICOS no built-in en OpenSees)
-# a sus equivalentes estandar YA compilados en openseespy:
-#   DamageTC3D  ->  ASDConcrete3D   (mismo modelo dano-plasticidad, Petracca/ASDEA)
-# STKO los emite como  'nDMaterial plugin <tag> pdm DamageTC3D <-clave valor...>'.
-# Las curvas Te/Ts/Td (traccion) y Ce/Cs/Cd (compresion) se construyen con las
-# MISMAS funciones que STKO usa dentro de ASDConcrete3D.py (portadas 1:1).
-# ---------------------------------------------------------------------------
-def _is_number(s):
-    try:
-        float(s)
-        return True
-    except (ValueError, TypeError):
-        return False
-
-
-def _bezier3(xi, x0, x1, x2, y0, y1, y2):
-    A = x0 - 2.0 * x1 + x2
-    B = 2.0 * (x1 - x0)
-    C = x0 - xi
-    if abs(A) < 1.0e-12:
-        x1 = x1 + 1.0e-6 * (x2 - x0)
-        A = x0 - 2.0 * x1 + x2
-        B = 2.0 * (x1 - x0)
-        C = x0 - xi
-    if A == 0.0:
-        return 0.0
-    D = B * B - 4.0 * A * C
-    t = (math.sqrt(D) - B) / (2.0 * A)
-    return (y0 - 2.0 * y1 + y2) * t * t + 2.0 * (y1 - y0) * t + y0
-
-
-def _get_lch_ref(E, ft, Gt, fc, ec, Gc):
-    """Longitud caracteristica de referencia para la energia de fractura especifica."""
-    et_el = ft / E
-    Gt_min = ft * et_el / 2.0
-    hmin_t = Gt / Gt_min / 100.0
-    ec1 = fc / E
-    ec_pl = (ec - ec1) * 0.4 + ec1
-    Gc_min = fc * (ec - ec_pl) / 2.0
-    hmin_c = Gc / Gc_min / 100.0
-    return min(hmin_t, hmin_c)
-
-
-def _make_tension_bilin(E, ft, Gt, pscale):
-    """Ley trilineal endurecimiento-ablandamiento en traccion (Te, Ts, Td)."""
-    f0 = ft * 0.9
-    f1 = ft
-    e0 = f0 / E
-    e1 = ft / E * 1.5
-    ep = e1 - ft / E
-    f2 = 0.2 * ft
-    f3 = 1.0e-3 * ft
-    w2 = Gt / ft
-    w3 = w2 / 0.2
-    e2 = w2 + f2 / E + ep
-    if e2 <= e1:
-        e2 = e1 * 1.001
-    e3 = w3 + f3 / E + ep
-    if e3 <= e2:
-        e3 = e2 * 1.001
-    e4 = e3 * 10.0
-    Te = [0.0, e0, e1, e2, e3, e4]
-    Ts = [0.0, f0, f1, f2, f3, f3]
-    Td = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
-    Tpl = [0.0, 0.0, ep, e2 * 0.9, e3 * 0.8, e3 * 0.8]
-    if 0.0 <= pscale < 1.0:
-        for i in range(len(Tpl)):
-            Tpl[i] = Tpl[i] * pscale
-    for i in range(2, len(Te)):
-        xi = Te[i]
-        si = Ts[i]
-        xipl = min(Tpl[i], xi - si / E)
-        qi = (xi - xipl) * E
-        Td[i] = 1.0 - si / qi
-    return (Te, Ts, Td)
-
-
-def _make_compression(E, fc, fc0, fcr, ec, Gc, pscale):
-    """Endurecimiento cuadratico + ablandamiento lineal en compresion (Ce, Cs, Cd)."""
-    ec0 = fc0 / E
-    ec1 = fc / E
-    ec_pl = (ec - ec1) * 0.4 + ec1
-    Gc1 = fc * (ec - ec_pl) / 2.0
-    Gc2 = max(Gc1 * 1.0e-2, Gc - Gc1)
-    ecr = ec + 2.0 * Gc2 / (fc + fcr)
-    Ce = [0.0, ec0]
-    Cs = [0.0, fc0]
-    Cpl = [0.0, 0.0]
-    nc = 10
-    dec = (ec - ec0) / (nc - 1)
-    for i in range(nc - 1):
-        iec = ec0 + (i + 1.0) * dec
-        Ce.append(iec)
-        Cs.append(_bezier3(iec, ec0, ec1, ec, fc0, fc, fc))
-        Cpl.append(Cpl[-1] + (iec - Cpl[-1]) * 0.7)
-    Ce.append(ecr)
-    Cs.append(fcr)
-    Cpl.append(Cpl[-1] + (ecr - Cpl[-1]) * 0.7)
-    Ce.append(ecr + ec0)
-    Cs.append(fcr)
-    Cpl.append(Cpl[-1])
-    if 0.0 <= pscale < 1.0:
-        for i in range(len(Cpl)):
-            Cpl[i] = Cpl[i] * pscale
-    Cd = [0.0] * len(Ce)
-    for i in range(2, len(Ce)):
-        xi = Ce[i]
-        si = Cs[i]
-        xipl = min(Cpl[i], xi - si / E)
-        qi = (xi - xipl) * E
-        Cd[i] = 1.0 - si / qi
-    return (Ce, Cs, Cd)
-
-
-def damagetc3d_to_asdconcrete3d(tag, p):
-    """Mapea los parametros de un DamageTC3D (dict clave->valor) a los argumentos
-    openseespy de un ASDConcrete3D equivalente. Devuelve la lista de args lista
-    para  ops.nDMaterial(*args)."""
-    g = lambda k, d=None: float(p[k]) if k in p and p[k] is not None else d
-    E = g('E'); nu = g('nu', 0.2)
-    ft = g('ft'); Gt = g('Gt')
-    fc = g('fcp'); fc0 = g('fc0'); fcr = g('fcr'); ec = g('ep'); Gc = g('Gc')
-    # pdf_t/pdf_c (factor plastico-dano de DamageTC3D) == pscale de plasticidad
-    pdf_t = g('pdf_t', 0.0); pdf_c = g('pdf_c', 0.7)
-    rho = g('rho', 0.0); eta = g('eta', 0.0); Kc = g('Kc', 2.0 / 3.0)
-    auto = int(g('autoRegularization', 1))
-    implex = int(g('implex', 0))
-    ctype = int(g('constitutiveTensorType', 0))  # 0 Tangent, 1 TangentPert, 2 Secant
-    if auto:
-        lch_ref = _get_lch_ref(E, ft, Gt, fc, ec, Gc)
-        gt, gc = Gt / lch_ref, Gc / lch_ref
-    else:
-        lch_ref, gt, gc = None, Gt, Gc
-    Te, Ts, Td = _make_tension_bilin(E, ft, gt, pdf_t)
-    Ce, Cs, Cd = _make_compression(E, fc, fc0, fcr, ec, gc, pdf_c)
-    args = ['ASDConcrete3D', int(tag), E, nu,
-            '-Te', *Te, '-Ts', *Ts, '-Td', *Td,
-            '-Ce', *Ce, '-Cs', *Cs, '-Cd', *Cd,
-            '-rho', rho, '-eta', eta, '-Kc', Kc, '-cdf', 0.0]
-    if implex:
-        args.append('-implex')
-    if ctype == 0:
-        args.append('-tangent')            # Tangent; si no, ASDConcrete3D usa secante
-    if auto:
-        args += ['-autoRegularization', lch_ref]
-    return args
-
-
 def run_opensees(tcl_src):
-    """Ejecuta un script Tcl de OpenSees y devuelve (salida_puts, error)."""
-    # Motor = Hekatan OpenSees: la DLL de Petracca y Camata cargada en un Tcl (hk_ops). Ya trae TODOS los comandos
-    # (pattern, section, element, ASDShellQ4...), asi que solo se captura `puts` y se registra el tipo de cada elemento.
+    """Ejecuta un script Tcl de OpenSees y devuelve (salida_puts, error, modelo).
+    OpenSees NO viene incluido: hk_ops detecta el del usuario (DLL -> openseespy -> OpenSees.exe)."""
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import hk_ops
+    if hk_ops.MOTOR is None:
+        return '', hk_ops.AVISO, None
+    if hk_ops.MOTOR == 'exe':
+        return _run_exe(tcl_src, hk_ops.RUTA)
+    return _run_tcl(tcl_src)
+
+
+# OpenSees.exe oficial: el guion se corre como proceso, envuelto en un prologo (registra el tipo de cada elemento) y un
+# epilogo que imprime el estado del modelo (nudos, desplazamientos, elementos) en lineas HKMODELO| que aqui se leen.
+_EXE_PROLOGO = r"""
+set _hk_tipos [dict create]
+# el OpenSees.exe oficial manda `puts` a stderr junto con su cabecera y avisos: cada linea del guion sale marcada HKOUT|
+rename puts _hk_puts
+proc puts {args} {
+    set nonl 0
+    if {[lindex $args 0] eq "-nonewline"} { set nonl 1; set args [lrange $args 1 end] }
+    if {[llength $args] == 2} {
+        set ch [lindex $args 0]
+        if {$ch ne "stdout" && $ch ne "stderr"} {
+            if {$nonl} { return [_hk_puts -nonewline $ch [lindex $args 1]] }
+            return [_hk_puts $ch [lindex $args 1]]
+        }
+        set args [lrange $args 1 end]
+    }
+    foreach l [split [lindex $args 0] "
+"] { _hk_puts stdout "HKOUT|$l" }
+    if {$nonl} { _hk_puts stdout "HKNONL|" }
+    flush stdout
+}
+rename model _hk_model
+proc model {args} {
+    set r [_hk_model {*}$args]
+    if {[llength [info commands element]] && ![llength [info procs element]]} {
+        catch {rename _hk_element ""}
+        rename element _hk_element
+        proc element {args} {
+            global _hk_tipos
+            if {[llength $args] >= 2} { dict set _hk_tipos [lindex $args 1] [lindex $args 0] }
+            uplevel 1 [list _hk_element {*}$args]
+        }
+    }
+    return $r
+}
+"""
+_EXE_EPILOGO = r"""
+if {[catch {source -encoding utf-8 {%s}} _hk_err]} { _hk_puts stdout "HKERROR|$_hk_err" }
+catch {
+    foreach _n [getNodeTags] { _hk_puts stdout "HKMODELO|N|$_n|[nodeCoord $_n]|[nodeDisp $_n]" }
+    foreach _e [getEleTags] {
+        set _t ""; if {[dict exists $_hk_tipos $_e]} { set _t [dict get $_hk_tipos $_e] }
+        _hk_puts stdout "HKMODELO|E|$_e|[eleNodes $_e]|$_t"
+    }
+    if {[info exists hk_base]} { _hk_puts stdout "HKMODELO|B|$hk_base" }
+}
+"""
+
+
+def _run_exe(tcl_src, exe):
+    import subprocess, tempfile
+    d = tempfile.mkdtemp(prefix='hkops_')
+    guion = os.path.join(d, 'modelo.tcl')
+    envol = os.path.join(d, 'hk_envoltura.tcl')
+    with open(guion, 'w', encoding='utf-8') as f:
+        f.write(tcl_src)
+    with open(envol, 'w', encoding='utf-8') as f:
+        f.write(_EXE_PROLOGO + _EXE_EPILOGO % guion.replace(chr(92), '/'))
+    try:
+        p = subprocess.run([exe, envol], cwd=os.getcwd(), capture_output=True, stdin=subprocess.DEVNULL)
+    except OSError as e:
+        return '', 'No se pudo correr OpenSees.exe (%s): %s' % (exe, e), None
+    so = p.stdout.decode('utf-8', 'replace').replace(chr(13), '')
+    se = p.stderr.decode('utf-8', 'replace')
+    out, err = [], None
+    nodes, disps, elems, etypes, base = {}, {}, [], [], None
+    for ln in (so + chr(10) + se.replace(chr(13), '')).splitlines():
+        if ln.startswith('HKOUT|'):
+            out.append(ln[6:] + chr(10))
+            continue
+        if ln.startswith('HKNONL|'):
+            if out: out[-1] = out[-1][:-1]
+            continue
+        if ln.startswith('HKERROR|'):
+            err = ln[len('HKERROR|'):]
+            continue
+        if not ln.startswith('HKMODELO|'):
+            continue                     # cabecera de OpenSees y avisos del solver
+        c = ln.rstrip().split('|')
+        try:
+            if c[1] == 'N':
+                n = int(float(c[2]))
+                nodes[n] = [float(x) for x in c[3].split()]
+                disps[n] = [float(x) for x in c[4].split()]
+            elif c[1] == 'E':
+                elems.append([int(float(x)) for x in c[3].split()])
+                etypes.append(c[4] if len(c) > 4 else '')
+            elif c[1] == 'B':
+                bv = c[2].split()
+                base = {int(float(bv[i])): [float(bv[i+1]), float(bv[i+2])] for i in range(0, len(bv) - 2, 3)}
+        except (ValueError, IndexError):
+            pass
+    model = None
+    if nodes:
+        ndm = len(next(iter(nodes.values())))
+        model = {"ndm": ndm, "nodes": nodes, "disps": disps, "elems": elems, "etypes": etypes}
+        if base:
+            model["base"] = base
+    return ''.join(out), err, model
+
+
+def _run_tcl(tcl_src):
+    """El guion en el Tcl de hk_ops (DLL de OpenSees cargada, o el puente a openseespy). Ya trae TODOS los comandos
+    (pattern, section, element, ASDShellQ4...), asi que solo se captura `puts` y se registra el tipo de cada elemento."""
     import hk_ops as ops
     t = ops._T
     out_buf = []

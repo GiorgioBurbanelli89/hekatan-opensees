@@ -278,13 +278,39 @@
             </StackPanel>
         </Border>
 
+        <!-- ===================== AVISO: OpenSees NO viene incluido (solo se ve si no hay motor) ===================== -->
+        <Border x:Name="AvisoMotor" DockPanel.Dock="Top" Visibility="Collapsed" Background="{DynamicResource ThemePanelBg}"
+                BorderBrush="{DynamicResource ThemeAccentGold}" BorderThickness="0,0,0,2" Padding="14,8">
+            <StackPanel>
+                <TextBlock FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource ThemeAccentGold}" Margin="0,0,0,4"
+                           Text="OpenSees no está incluido. Consíguelo de la fuente oficial:"/>
+                <WrapPanel Margin="0,2">
+                    <TextBlock VerticalAlignment="Center" Foreground="{DynamicResource ThemeText}">
+                        <Run Text="•  "/><Hyperlink NavigateUri="https://github.com/OpenSees/OpenSees/releases" RequestNavigate="AbrirEnlace_RequestNavigate">GitHub de OpenSees (github.com/OpenSees/OpenSees)</Hyperlink>
+                        <Run Text=" / "/><Hyperlink NavigateUri="https://opensees.berkeley.edu" RequestNavigate="AbrirEnlace_RequestNavigate">Berkeley (opensees.berkeley.edu)</Hyperlink>
+                        <Run Text="  →  descarga OpenSees.exe  →  "/>
+                    </TextBlock>
+                    <Button Style="{StaticResource ToolBtn}" Click="IndicarRutaMotor_Click" ToolTip="Elige el OpenSees.exe (o una OpenSees.dll) que descargaste; la ruta queda guardada">Indicar ruta…</Button>
+                </WrapPanel>
+                <WrapPanel Margin="0,4,0,0">
+                    <TextBlock VerticalAlignment="Center" Foreground="{DynamicResource ThemeText}" Text="•  o, si usas Python:  "/>
+                    <TextBox x:Name="PipCmd" Text="pip install openseespy" IsReadOnly="True" FontFamily="Cascadia Code, Consolas" FontSize="13"
+                             VerticalAlignment="Center" Padding="6,2" Background="{DynamicResource ThemeEditorBg}" Foreground="{DynamicResource ThemeText}"
+                             BorderBrush="{DynamicResource ThemeButtonBorder}"/>
+                    <Button Style="{StaticResource ToolBtn}" Click="CopiarPip_Click" ToolTip="Copia el comando; córrelo tú en tu terminal">Copiar</Button>
+                    <TextBlock VerticalAlignment="Center" Foreground="{DynamicResource ThemeTextMuted}" Text="  (la app lo detecta sola)   "/>
+                    <Button Style="{StaticResource ToolBtn}" Click="BuscarMotor_Click" ToolTip="Vuelve a buscar OpenSees (DLL, openseespy u OpenSees.exe)">Volver a buscar</Button>
+                </WrapPanel>
+            </StackPanel>
+        </Border>
+
         <!-- ===================== BARRA DE ESTADO ===================== -->
         <StatusBar DockPanel.Dock="Bottom" Height="26" Background="{DynamicResource ThemePanelBg}" BorderBrush="{DynamicResource ThemeButtonBorder}" BorderThickness="0,1,0,0">
             <StatusBarItem>
                 <TextBlock x:Name="StatusText" Foreground="{DynamicResource ThemeTextMuted}" Margin="6,0" Text="Listo"/>
             </StatusBarItem>
             <StatusBarItem HorizontalAlignment="Right">
-                <TextBlock Foreground="{DynamicResource ThemeTextMuted}" Margin="6,0" Text="Hekatan OpenSees · DLL de Petracca y Camata + gráficas de Hekatan Lab (#gfx)"/>
+                <TextBlock x:Name="MotorText" Foreground="{DynamicResource ThemeTextMuted}" Margin="6,0" Text="Hekatan OpenSees · motor: buscando OpenSees…"/>
             </StatusBarItem>
         </StatusBar>
 

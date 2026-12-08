@@ -54,6 +54,7 @@ namespace HekatanOpenSees
             {
                 try { await Web.EnsureCoreWebView2Async(); Web.CoreWebView2.NavigationCompleted += (s2, e2) => ApplyReportTheme(); HookDibujo(); } catch { }
                 SetTheme(!Environment.GetCommandLineArgs().Contains("--claro"));
+                await DetectarMotor();     // OpenSees no viene incluido: sin motor se muestra el aviso con las fuentes oficiales
                 if (openTcl != null || shotPng != null || htmlDirect != null) await RunAndShot(shotPng, hover, htmlDirect);
                 if (wshotPng != null) await WindowShotAndExit(wshotPng);
                 // al abrir sin archivo ya hay un script de ejemplo: con AutoRun marcado se calcula solo (antes el reporte quedaba vacio hasta escribir algo)
@@ -192,6 +193,7 @@ namespace HekatanOpenSees
             try
             {
                 _ranOnce = true; _runCount++;
+                if (_motor == "") { StatusText.Text = "OpenSees no está incluido: consíguelo de la fuente oficial (aviso arriba)"; return null; }
                 StatusText.Text = "Corriendo Hekatan OpenSees…";
                 var tcl = Path.Combine(_tmp, "model.tcl");
                 var html = Path.Combine(_tmp, "model.html");

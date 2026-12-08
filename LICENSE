@@ -22,6 +22,7 @@ SOFTWARE.
 
 ---
 
-The rendering/UI base (report template, WPF + WebView2 panel, math styles) follows
-the style of Calcpad by Nedelcho Ganchovski / PROEKTSOFT EOOD (MIT).
-The execution engine is SBCL — Steel Bank Common Lisp (public domain / BSD-style).
+This license covers only Hekatan's own code in this repository. Hekatan OpenSees
+uses OpenSees as its solver, but OpenSees is NOT included here and is NOT covered
+by this license: see NOTICE_OPENSEES.md. Third-party files bundled here keep their
+own licenses (plotly-2.35.2.min.js: MIT; vtk_umd.js: BSD-3-Clause).

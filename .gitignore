@@ -2,3 +2,21 @@ bin/
 obj/
 __pycache__/
 *.user
+
+# OpenSees NO va en este repositorio (cada usuario lo obtiene de la fuente oficial): ningun binario ni libreria suya
+test/
+OpenSees/
+OpenSees*.dll
+OpenSees*.exe
+*.dll
+*.exe
+*.pyd
+*.lib
+*.so
+*.a
+*.wasm
+liblapack*
+libopenblas*
+mkl_*
+tcl86*
+Installer/

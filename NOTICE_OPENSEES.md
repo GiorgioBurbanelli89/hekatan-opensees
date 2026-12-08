@@ -1,7 +1,23 @@
 # Aviso sobre OpenSees / OpenSees notice
 
-**ES.** Hekatan OpenSees es una **interfaz propia** (código de Hekatan: editor WPF, reporte `oscalc.py`, `corroborar.py`, `hk_ops.py`, visores JS y ejemplos `.tcl`). **Sí usa OpenSees como motor de cálculo**: `hk_ops.py` carga una `OpenSees.dll` compilada desde el código oficial (https://github.com/OpenSees/OpenSees) y «Corroborar» ejecuta el `OpenSees.exe` oficial. **Ese motor no está incluido en este repositorio**: cada usuario lo obtiene o compila desde la fuente oficial (opensees.berkeley.edu) y acepta su licencia. Los resultados se comparan con Hekatan CAE, Abaqus y el cálculo a mano.
+**ES.** Hekatan OpenSees es una **interfaz propia** (código de Hekatan: editor WPF, reporte `oscalc.py`, `corroborar.py`,
+`hk_ops.py`, visores JS y ejemplos `.tcl`). **Usa OpenSees como motor de cálculo, pero OpenSees no está incluido**:
+ni este repositorio ni el instalador contienen OpenSees (ni `OpenSees.exe`, ni `OpenSees.dll`, ni sus librerías).
+Cada usuario lo obtiene de la fuente oficial y acepta su licencia:
 
-OpenSees es Copyright © 1999-2020 The Regents of the University of California, con su propia licencia (uso, modificación y distribución solo por entidades educativas, de investigación y sin fines de lucro con fines no comerciales; otras entidades, solo uso interno). La licencia de este repositorio cubre **solo el código propio de Hekatan**, no OpenSees.
+- <https://github.com/OpenSees/OpenSees> (releases) u <https://opensees.berkeley.edu> → `OpenSees.exe` (en la app: «Indicar ruta…»);
+- o, si usa Python, `pip install openseespy`.
 
-**EN.** Hekatan OpenSees is an **original GUI** (Hekatan's own code). It **does use OpenSees as its solver**: `hk_ops.py` loads an `OpenSees.dll` built from the official source and "Corroborar" runs the official `OpenSees.exe`. **That solver is not included in this repository**; each user obtains or builds it from the official source and accepts its license. OpenSees is Copyright © The Regents of the University of California. This repository's license covers only Hekatan's own code.
+`hk_ops.py` detecta el motor que el usuario tenga (una `OpenSees.dll` propia, `openseespy` u `OpenSees.exe`) y la app
+lo usa tal cual; si no hay ninguno, muestra un aviso con esas fuentes y no instala nada por su cuenta.
+
+OpenSees es Copyright © 1999-2020 The Regents of the University of California, con su propia licencia
+(<https://github.com/OpenSees/OpenSees/blob/master/COPYRIGHT>). La licencia MIT de este repositorio cubre **solo el código
+propio de Hekatan**, no OpenSees.
+
+**EN.** Hekatan OpenSees is an **original GUI** (Hekatan's own code). It **uses OpenSees as its solver, but OpenSees is not
+included**: neither this repository nor the installer contains OpenSees (no `OpenSees.exe`, `OpenSees.dll` or its libraries).
+Each user gets it from the official source (github.com/OpenSees/OpenSees, opensees.berkeley.edu, or `pip install openseespy`)
+and accepts its license. `hk_ops.py` detects whatever solver the user has; if none is found the app shows a notice with
+those sources and installs nothing by itself. OpenSees is Copyright © The Regents of the University of California.
+This repository's MIT license covers only Hekatan's own code.
