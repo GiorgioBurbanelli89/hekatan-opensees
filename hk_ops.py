@@ -1,4 +1,10 @@
 # -*- coding: utf-8 -*-
+"""
+AVISO / NOTICE: este archivo es codigo propio de Hekatan, pero SI USA OpenSees como motor de calculo: carga la OpenSees.dll
+compilada desde el codigo oficial (github.com/OpenSees/OpenSees). Esa DLL NO esta incluida en este repositorio; cada usuario la
+obtiene/compila de la fuente oficial y acepta su licencia. OpenSees (c) The Regents of the University of California.
+This file is Hekatan code that DOES use OpenSees as its solver (OpenSees.dll built from the official source, not included here).
+"""
 """OpenSees de Hekatan: la DLL compilada del clon oficial (hekatan-opensees/test/OpenSees.dll) cargada en un intérprete Tcl, con la
 MISMA interfaz que openseespy (`ops.node(...)`, `ops.element(...)`, ...). Así el guion del muro es el mismo con pip o con la DLL.
 
