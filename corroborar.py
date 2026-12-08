@@ -1,4 +1,7 @@
 # -*- coding: utf-8 -*-
+# AVISO / NOTICE: codigo propio de Hekatan que SI USA OpenSees como motor de calculo (ejecuta el OpenSees.exe oficial).
+# OpenSees NO esta incluido en este repositorio: cada usuario lo obtiene/compila de la fuente oficial (opensees.berkeley.edu,
+# github.com/OpenSees/OpenSees) y acepta su licencia. OpenSees (c) The Regents of the University of California.
 """Corrobora un script OpenSees: lo corre con Hekatan OpenSees (la DLL de Petracca y Camata) y con el OpenSees oficial
 (OpenSees.exe) y compara los valores que el script exporta con `puts "HEKATAN:nombre=valor"`.
 
